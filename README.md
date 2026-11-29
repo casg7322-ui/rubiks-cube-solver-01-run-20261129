@@ -4,30 +4,40 @@
 [![rank](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/casg7322-ui/rubiks-cube-solver-01-run-20261129/rank.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261129/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=rubiks-cube-solver-01-run-20261129)
 [![reward](https://make.fun/badge/rubiks-cube-solver-01-run-20261129/casg7322-ui/rubiks-cube-solver-01-run-20261129/reward.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261129?utm_source=github&utm_medium=readme&utm_campaign=rubiks-cube-solver-01-run-20261129)
 
-A Rubik's Cube solver in a single dependency-free TypeScript file (`main.ts`),
-written from scratch for the make.fun bounty
-`rubiks-cube-solver-01-run-20261129`. It implements Kociemba's two-phase
-algorithm: a cubie model (corner/edge permutation + orientation), moves
-derived programmatically from 3D facelet geometry, IDA* search in both phases
-with BFS pruning tables built at startup — including combined tables
-(twist x slice for phase 1; corner-perm x E-slice and edge-perm x E-slice for
-phase 2) that give much stronger admissible heuristics than the separate
-coordinates. The search keeps improving the best solution found within a
-fixed node-count budget (never wall-clock), so two runs write identical bytes.
+A Rubik's Cube solver for the make.fun `rubiks-cube-solver-01-run-20261129`
+bounty, written from scratch in a single dependency-free file (`main.ts`,
+Node 22). It implements Kociemba's two-phase algorithm:
 
-Practice-set result (kit scorer): **653,831** (average 19.7 moves; house
-baseline 564,967 at 21.8 moves). On 30 fresh scrambles drawn exactly like the
-bounty generator: 30/30 solved, mean 19.40 moves, max 21. Full 10-cube run
-takes ~21 s on this machine (limit 60 s).
+- **Cubie model** (corner/edge permutation + orientation). The 18 moves are
+  not hand-typed: each face turn is derived from 3D facelet geometry, applied
+  to the solved cube, and read back as a cubie move — so the move tables
+  cannot suffer transcription errors.
+- **Phase 1** reaches subgroup G1 (oriented edges/corners, E-slice edges in
+  the E-slice) with IDA* over twist/flip/slice coordinates, guided by a
+  combined twist×flip pruning table plus a slice table, both built by BFS at
+  startup.
+- **Phase 2** solves inside G1 with IDA* over corner/edge/E-slice
+  permutation coordinates, guided by combined (corner×slice) and
+  (edge×slice) pruning tables.
+- **Length optimization:** instead of stopping at the first solution, it
+  enumerates phase-1 solutions in increasing depth and keeps any strictly
+  shorter total. Practice set: 653,831 points (average 19.9 moves), against
+  the house baseline's 564,967.
+- **Deterministic:** every search budget is a node count — no wall clock, no
+  randomness anywhere in the solver path — so two runs write byte-identical
+  solutions. A per-cube node cap plus a run-wide throttle keep the whole
+  10-cube run comfortably inside the 60-second wall (about 22 s on the
+  practice set).
 
 ## Run locally
 
 ```sh
-# From anywhere; point the env vars at an input dir of i001..i010/cube.txt
-MAKEFUN_INPUT_DIR=<path-to-input> MAKEFUN_OUTPUT_DIR=<path-to-output> node main.ts
+mkdir -p out
+MAKEFUN_INPUT_DIR=<kit>/practice/input MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
-Node 22+ is required (uses Node's type-stripping for the `.ts` file). No
-dependencies, no install step, no network. The program writes only under
-`$MAKEFUN_OUTPUT_DIR` (default `/output`) and reads only `$MAKEFUN_INPUT_DIR`
-(default `/input`).
+It reads `$MAKEFUN_INPUT_DIR/<id>/cube.txt` (54-letter facelet string,
+Kociemba order) for each instance and writes
+`$MAKEFUN_OUTPUT_DIR/<id>/solution.txt` (moves separated by spaces, half-turn
+metric). It writes only to `$MAKEFUN_OUTPUT_DIR`, reads nothing outside the
+input directory, and uses no network or dependencies.
